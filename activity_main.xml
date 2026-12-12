@@ -1,19 +1,145 @@
-<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:background="?attr/colorSurface">
-    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="24dp">
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Screen Translator" android:textSize="30sp" android:textStyle="bold" android:textColor="?attr/colorOnSurface" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Translate visible text over other apps. Android will ask before screen capture begins." android:textSize="15sp" android:textColor="?attr/colorOnSurfaceVariant" />
-        <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:hint="Source language (auto detect)">
-            <com.google.android.material.textfield.MaterialAutoCompleteTextView android:id="@+id/sourceLanguage" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="none" />
-        </com.google.android.material.textfield.TextInputLayout>
-        <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:hint="Translate to">
-            <com.google.android.material.textfield.MaterialAutoCompleteTextView android:id="@+id/targetLanguage" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="none" />
-        </com.google.android.material.textfield.TextInputLayout>
-        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/audioSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="Microphone subtitles (experimental)" />
-        <com.google.android.material.slider.Slider android:id="@+id/opacitySlider" android:layout_width="match_parent" android:layout_height="wrap_content" android:valueFrom="0.4" android:valueTo="1.0" android:value="0.92" android:stepSize="0.05" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Overlay opacity" />
-        <com.google.android.material.slider.Slider android:id="@+id/fontSlider" android:layout_width="match_parent" android:layout_height="wrap_content" android:valueFrom="14" android:valueTo="30" android:value="20" android:stepSize="1" />
-        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Subtitle size" />
-        <com.google.android.material.button.MaterialButton android:id="@+id/startButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="Enable floating translator" />
-        <TextView android:id="@+id/statusText" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="Idle" android:textColor="?attr/colorOnSurfaceVariant" />
-    </LinearLayout>
-</ScrollView>
+package com.example.screentranslator.ui
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings
+import android.widget.ArrayAdapter
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import com.example.screentranslator.R
+import com.example.screentranslator.service.OverlayService
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.slider.Slider
+import com.google.android.material.switchmaterial.SwitchMaterial
+import com.google.android.material.textfield.MaterialAutoCompleteTextView
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var sourceDropdown: MaterialAutoCompleteTextView
+    private lateinit var targetDropdown: MaterialAutoCompleteTextView
+    private lateinit var audioSwitch: SwitchMaterial
+    private lateinit var opacitySlider: Slider
+    private lateinit var fontSlider: Slider
+    private lateinit var startButton: MaterialButton
+    private lateinit var statusText: TextView
+
+    // اللغات المدعومة بشكل تجريبي
+    private val languages = listOf("Auto Detect", "English", "Arabic", "Spanish", "French", "German")
+    private val langCodes = listOf(null, "en", "ar", "es", "fr", "de")
+
+    // مصفوفة الأذونات المطلوبة بناءً على إصدار أندرويد لطلب الميكروفون والإشعارات للخدمة
+    private val requiredPermissions: Array<String>
+        get() {
+            val permissions = mutableListOf(Manifest.permission.RECORD_AUDIO)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                permissions.add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            return permissions.toTypedArray()
+        }
+
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { permissions ->
+        val micGranted = permissions[Manifest.permission.RECORD_AUDIO] ?: false
+        if (micGranted) {
+            checkOverlayAndStartService()
+        } else {
+            Toast.makeText(this, "يجب الموافقة على إذن الميكروفون لتسجيل وتحويل الصوت!", Toast.LENGTH_LONG).show()
+            statusText.text = "فشل: إذن الميكروفون مرفوض"
+        }
+    }
+
+    private val overlayLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) {
+        if (Settings.canDrawOverlays(this)) {
+            startTranslationService()
+        } else {
+            statusText.text = "فشل: إذن الظهور فوق التطبيقات مطلوب"
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        // ربط عناصر واجهة المستخدم بالـ XML
+        sourceDropdown = findViewById(R.id.sourceLanguage)
+        targetDropdown = findViewById(R.id.targetLanguage)
+        audioSwitch = findViewById(R.id.audioSwitch)
+        opacitySlider = findViewById(R.id.opacitySlider)
+        fontSlider = findViewById(R.id.fontSlider)
+        startButton = findViewById(R.id.startButton)
+        statusText = findViewById(R.id.statusText)
+
+        // إعداد قوائم اختيار اللغات
+        val adapter = ArrayAdapter(this, android.R.layout.simple_dropdown_item_1line, languages)
+        sourceDropdown.setAdapter(adapter)
+        targetDropdown.setAdapter(adapter)
+
+        // وضع القيم الافتراضية للغات
+        sourceDropdown.setText(languages[0], false) // Auto Detect
+        targetDropdown.setText(languages[2], false) // Arabic (افتراضي بناءً على طلبك)
+
+        // ميزة الميكروفون مفعلة تلقائياً في هذا الإصدار الصوتي الجديد
+        audioSwitch.isChecked = true
+
+        startButton.setOnClickListener {
+            handleStartButtonClick()
+        }
+    }
+
+    private fun handleStartButtonClick() {
+        // التحقق أولاً من منح إذن الميكروفون قبل أي شيء آخر
+        val missingPermissions = requiredPermissions.filter {
+            ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
+        }
+
+        if (missingPermissions.isEmpty()) {
+            checkOverlayAndStartService()
+        } else {
+            permissionLauncher.launch(missingPermissions.toTypedArray())
+        }
+    }
+
+    private fun checkOverlayAndStartService() {
+        if (Settings.canDrawOverlays(this)) {
+            startTranslationService()
+        } else {
+            statusText.text = "يرجى منح إذن الظهور فوق التطبيقات..."
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            overlayLauncher.launch(intent)
+        }
+    }
+
+    private fun startTranslationService() {
+        statusText.text = "جاري تفعيل المترجم الصوتي العائم..."
+        
+        val sourceIndex = languages.indexOf(sourceDropdown.text.toString())
+        val targetIndex = languages.indexOf(targetDropdown.text.toString())
+        
+        val sourceCode = if (sourceIndex != -1) langCodes[sourceIndex] else null
+        val targetCode = if (targetIndex != -1) langCodes[targetIndex] else "ar"
+
+        val serviceIntent = Intent(this, OverlayService::class.java).apply {
+            putExtra("opacity", opacitySlider.value)
+            putExtra("fontSize", fontSlider.value)
+            putExtra("source", sourceCode)
+            putExtra("target", targetCode)
+        }
+
+        ContextCompat.startForegroundService(this, serviceIntent)
+        statusText.text = "المترجم الصوتي يعمل الآن!"
+        Toast.makeText(this, "اضغط مطولاً على النافذة العائمة لإيقاف الخدمة كلياً", Toast.LENGTH_SHORT).show()
+    }
+}
