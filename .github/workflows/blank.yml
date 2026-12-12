@@ -41,14 +41,24 @@ jobs:
         with:
           gradle-version: "8.9"
 
-      - name: Build debug APK
-        working-directory: ScreenVoiceTranslator
-        run: ./gradlew assembleDebug --no-daemon
+      - name: Find Project Directory and Build APK
+        run: |
+          # البحث التلقائي عن المجلد الذي يحتوي على أداة gradlew وتشغيل البناء من داخله
+          GRADLEW_PATH=$(find . -name gradlew -print -quit)
+          if [ -z "$GRADLEW_PATH" ]; then
+            echo "Error: gradlew not found in any directory!"
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$GRADLEW_PATH")
+          echo "Found project directory at: $PROJECT_DIR"
+          cd "$PROJECT_DIR"
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: screen-translator-debug-apk
-          path: ScreenVoiceTranslator/app/build/outputs/apk/debug/app-debug.apk
+          path: "**/build/outputs/apk/debug/app-debug.apk"
           if-no-files-found: error
           retention-days: 14
