@@ -1,0 +1,19 @@
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" xmlns:app="http://schemas.android.com/apk/res-auto" android:layout_width="match_parent" android:layout_height="match_parent" android:background="?attr/colorSurface">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="24dp">
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Screen Translator" android:textSize="30sp" android:textStyle="bold" android:textColor="?attr/colorOnSurface" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8dp" android:text="Translate visible text over other apps. Android will ask before screen capture begins." android:textSize="15sp" android:textColor="?attr/colorOnSurfaceVariant" />
+        <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="24dp" android:hint="Source language (auto detect)">
+            <com.google.android.material.textfield.MaterialAutoCompleteTextView android:id="@+id/sourceLanguage" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="none" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.textfield.TextInputLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:hint="Translate to">
+            <com.google.android.material.textfield.MaterialAutoCompleteTextView android:id="@+id/targetLanguage" android:layout_width="match_parent" android:layout_height="wrap_content" android:inputType="none" />
+        </com.google.android.material.textfield.TextInputLayout>
+        <com.google.android.material.switchmaterial.SwitchMaterial android:id="@+id/audioSwitch" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="Microphone subtitles (experimental)" />
+        <com.google.android.material.slider.Slider android:id="@+id/opacitySlider" android:layout_width="match_parent" android:layout_height="wrap_content" android:valueFrom="0.4" android:valueTo="1.0" android:value="0.92" android:stepSize="0.05" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Overlay opacity" />
+        <com.google.android.material.slider.Slider android:id="@+id/fontSlider" android:layout_width="match_parent" android:layout_height="wrap_content" android:valueFrom="14" android:valueTo="30" android:value="20" android:stepSize="1" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content" android:text="Subtitle size" />
+        <com.google.android.material.button.MaterialButton android:id="@+id/startButton" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="20dp" android:text="Enable floating translator" />
+        <TextView android:id="@+id/statusText" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12dp" android:text="Idle" android:textColor="?attr/colorOnSurfaceVariant" />
+    </LinearLayout>
+</ScrollView>
